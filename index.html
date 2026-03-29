@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Generador Gráfico de Casos de Uso</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f4f4f4; height: 120%;}
+    header { background: #2c3e50; color: #fff; padding: 15px; text-align: center; }
+    main { display: flex; height: 120vh; }
+    #palette { width: 20%; background: #5c7d9d; padding: 20px; border-right: 1px solid #ccc; color: #f4f4f4; text-align: center;}
+    #palette h2 { margin-top: 0; }
+    .item { padding: 10px; margin: 10px 0; background: #3498db; color: #fff; text-align: center; border-radius: 4px; cursor: grab; }
+    .item[data-type="objetivo"] { 
+      background: #e67e22;
+    }
+    .item-contenedor {
+        width: 100%;
+        text-align: center;
+        margin-top: 15px;
+    }
+    #workspace { flex: 1; position: relative; background: #ecf0f1; overflow: hidden; }
+    .actor, .objetivo {
+      position: absolute;
+      cursor: move;
+      user-select: none;
+      text-align: center;
+    }
+    .actor svg { width: 60px; height: 100px; }
+    .objetivo { 
+      background: #e67e22; 
+      color: #fff; 
+      border-radius: 50%; 
+      width: 110px; 
+      height: 85px; 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+    }
+
+    svg#lineLayer { position: absolute; top: 0; left: 0; pointer-events: none; }
+    select { margin-top: 15px; padding: 5px; }
+
+    #downloadPdfBtn { margin-top: 20px; padding: 10px; background: #27ae60; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    #downloadPdfBtn:hover { background: #2ecc71; }
+
+    #clearBtn { margin-top: 20px; padding: 10px; background: #2f81ed; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    #clearBtn:hover { background: #4e8fe6; }
+
+    #setNameBtn { margin-top: 20px; padding: 10px; background: #2f81ed; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    #setNameBtn:hover { background: #4e8fe6; }
+
+    select {
+        width: 100%;             
+        padding: 8px;            
+        font-size: 1rem;          
+        border: 2px solid #3498db;
+        border-radius: 5px;       
+        background-color: #fff;  
+        box-sizing: border-box;  
+    }
+
+    select:hover {
+        border-color: #2980b9;
+    }
+
+    select:focus {
+        outline: none;
+        border-color: #2ecc71;
+        box-shadow: 0 0 5px rgba(46, 204, 113, 0.7);
+    }
+
+    #workspace {
+        flex: 1;
+        position: relative;
+        background: #ecf0f1;
+        overflow: hidden;
+        border: 3px solid #2c3e50;  
+        border-radius: 10px;         
+        box-shadow: 0 4px 10px rgba(0,0,0,0.2); 
+        margin: 15px;               
+    }
+
+    #workspaceTitle {
+        text-align: center;
+        font-size: 1.5rem;
+        font-weight: bold;
+        margin: 10px 0;
+        color: #2c3e50;
+    }
+
+    @media (max-width: 992px) {
+        section {
+            padding: 15px;
+        }
+        section h2 {
+            font-size: 1.5rem;
+        }
+        section p {
+            font-size: 0.95rem;
+        }
+    }
+
+    @media (max-width: 600px) {
+        section {
+            padding: 10px;
+        }
+        section h2 {
+            font-size: 1.2rem;
+            text-align: center;
+        }
+        section p {
+            font-size: 0.9rem;
+            text-align: justify;
+        }
+    }
+
+    input[type="text"] {
+        width: 100%;           
+        padding: 10px;        
+        font-size: 1rem;         
+        border: 2px solid #3498db; 
+        border-radius: 5px;    
+        background-color: #fff; 
+        box-sizing: border-box; 
+        transition: all 0.3s ease;
+        margin-top: 15px;
+    }
+
+    input[type="text"]:hover {
+    border-color: #2980b9;
+    }
+
+    input[type="text"]:focus {
+    outline: none;
+    border-color: #2ecc71; 
+    box-shadow: 0 0 6px rgba(46, 204, 113, 0.7);
+    }
+
+    @media (max-width: 600px) {
+    input[type="text"] {
+        font-size: 0.9rem;
+        padding: 8px;
+    }
+    }
+
+    .descripcion {
+        font-size: 0.60rem;
+    }
+
+
+  </style>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+</head>
+<body>
+  <header>
+    <h1>📊 Generador Gráfico de Casos de Uso</h1>
+  </header>
+  <main>
+    <div id="palette">
+      <h2>Acciones</h2>
+
+      <div class="item-contenedor">
+        <label for="diagramName">Nombre del diagrama:</label>
+        <input type="text" id="diagramName" placeholder="Escribe un nombre...">
+        <button id="setNameBtn">Asignar nombre</button>
+      </div>     
+
+      <div class="item-contenedor">
+        <label for="lineStyle">Actores y casos de uso:</label>
+        <br>
+        <span class="descripcion">* De clic sobre los botones y arrastre al sistema</span>
+        <br>
+        <span class="descripcion">* Para editar el texto de doble clic sobre la entidad</span>
+        <div class="item" draggable="true" data-type="actor">➕ Actor</div>
+        <div class="item" draggable="true" data-type="objetivo">➕ Caso de uso</div>
+      </div>     
+      
+        <div class="item-contenedor">
+            <label for="lineStyle">Relaciones de los casos de uso:</label>
+            <br>
+            <span class="descripcion">* De clic sobre una entidad y luego de clic sobre otra para trazar la relacion</span>
+            <select id="lineStyle">
+            <option value="solidNoArrow">Comunica</option>
+            <option value="solidArrow">Generaliza</option>
+            <option value="dashedInclude">Incluye</option>
+            <option value="dashedExtend">Extiende</option>
+            </select>
+        </div>
+        <div class="item-contenedor">
+            <button id="clearBtn">🧹 Limpiar todo</button>
+        </div>
+        <hr>
+        <div class="item-contenedor">
+            <button id="downloadPdfBtn">⬇️ Descargar en PDF</button>
+        </div>
+
+        <p>Celeste Gomez</p>
+    </div>
+    <div id="workspace">
+        <h2 id="workspaceTitle" style="text-align:center; margin-top:10px;"></h2>
+
+      <svg id="lineLayer" width="100%" height="100%">
+        <defs>
+            <marker id="arrow" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L0,6 L6,3 z" fill="black" />
+            </marker>
+        </defs>
+      </svg>
+    </div>
+  </main>
+  
+  <script>
+    const workspace = document.getElementById("workspace");
+    const paletteItems = document.querySelectorAll(".item");
+    const svgLayer = document.getElementById("lineLayer");
+    const lineStyleSelect = document.getElementById("lineStyle");
+    let selectedElement = null;
+    let connections = [];
+
+    const setNameBtn = document.getElementById("setNameBtn");
+    const diagramNameInput = document.getElementById("diagramName");
+    const workspaceTitle = document.getElementById("workspaceTitle");
+
+    setNameBtn.addEventListener("click", () => {
+        const name = diagramNameInput.value.trim();
+        if (name !== "") {
+        workspaceTitle.textContent = name;
+        } else {
+        alert("Por favor escribe un nombre para el diagrama.");
+        }
+    });
+
+    paletteItems.forEach(item => {
+      item.addEventListener("dragstart", e => {
+        e.dataTransfer.setData("type", item.dataset.type);
+      });
+    });
+
+    workspace.addEventListener("dragover", e => e.preventDefault());
+
+    workspace.addEventListener("drop", e => {
+      e.preventDefault();
+      const type = e.dataTransfer.getData("type");
+      crearElemento(type, e.offsetX, e.offsetY);
+    });
+
+    function crearElemento(type, x, y) {
+        const el = document.createElement("div");
+        el.className = type;
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+        el.style.position = "absolute";
+
+        if (type === "actor") {
+        el.innerHTML = `
+            <svg viewBox="0 0 60 100">
+            <circle cx="30" cy="20" r="15" fill="#2ecc71"/>
+            <line x1="30" y1="35" x2="30" y2="70" stroke="#2ecc71" stroke-width="4"/>
+            <line x1="30" y1="45" x2="10" y2="60" stroke="#2ecc71" stroke-width="4"/>
+            <line x1="30" y1="45" x2="50" y2="60" stroke="#2ecc71" stroke-width="4"/>
+            <line x1="30" y1="70" x2="15" y2="95" stroke="#2ecc71" stroke-width="4"/>
+            <line x1="30" y1="70" x2="45" y2="95" stroke="#2ecc71" stroke-width="4"/>
+            </svg>
+            <div style="color:#2ecc71; font-weight:bold;">Actor</div>
+        `;
+        } else {
+        el.textContent = "Caso de uso";
+        }
+
+        workspace.appendChild(el);
+
+        el.onmousedown = function(e) {
+        let offsetX = e.offsetX;
+        let offsetY = e.offsetY;
+        function mover(ev) {
+            el.style.left = (ev.pageX - workspace.offsetLeft - offsetX) + "px";
+            el.style.top = (ev.pageY - workspace.offsetTop - offsetY) + "px";
+            actualizarLineas();
+        }
+        function soltar() {
+            document.removeEventListener("mousemove", mover);
+            document.removeEventListener("mouseup", soltar);
+        }
+        document.addEventListener("mousemove", mover);
+        document.addEventListener("mouseup", soltar);
+        };
+
+        el.ondblclick = function() {
+        const nuevoTexto = prompt("Ingrese nuevo texto:", type === "actor" ? "Actor" : el.textContent);
+        if (nuevoTexto !== null && nuevoTexto.trim() !== "") {
+            if (type === "actor") {
+            el.querySelector("div").textContent = nuevoTexto;
+            } else {
+            el.textContent = nuevoTexto;
+            }
+        }
+        };
+
+        el.onclick = function() {
+        if (!selectedElement) {
+            selectedElement = el;
+            el.style.border = "2px solid #000";
+        } else if (selectedElement !== el) {
+            crearConexion(selectedElement, el);
+            selectedElement.style.border = "none";
+            selectedElement = null;
+        } else {
+            el.style.border = "none";
+            selectedElement = null;
+        }
+        };
+
+        el.oncontextmenu = function(e) {
+        e.preventDefault();
+        eliminarElemento(el);
+        };
+    }
+
+    function eliminarElemento(el) {
+        connections = connections.filter(conn => {
+        if (conn.el1 === el || conn.el2 === el) {
+            conn.line.remove();
+            return false;
+        }
+        return true;
+        });
+
+        el.remove();
+    }
+
+    document.addEventListener("keydown", function(e) {
+        if (e.key === "Delete" && selectedElement) {
+        eliminarElemento(selectedElement);
+        selectedElement = null;
+        }
+    });
+
+    function crearConexion(el1, el2) {
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  line.setAttribute("stroke", "black");
+  line.setAttribute("stroke-width", "2");
+
+  let labelText = "";
+
+  if (lineStyleSelect.value === "solidNoArrow") {
+  } else if (lineStyleSelect.value === "solidArrow") {
+    line.setAttribute("marker-end", "url(#arrow)");
+  } else if (lineStyleSelect.value === "dashedInclude") {
+    line.setAttribute("stroke-dasharray", "6,3");
+    line.setAttribute("marker-end", "url(#arrow)");
+    labelText = "<<include>>";
+  } else if (lineStyleSelect.value === "dashedExtend") {
+    line.setAttribute("stroke-dasharray", "6,3");
+    line.setAttribute("marker-end", "url(#arrow)");
+    labelText = "<<extend>>";
+  }
+
+  svgLayer.appendChild(line);
+  const conn = { line, el1, el2, label: null };
+  connections.push(conn);
+
+  if (labelText) {
+    const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    text.setAttribute("fill", "black");
+    text.setAttribute("font-size", "12");
+    text.textContent = labelText;
+    svgLayer.appendChild(text);
+    conn.label = text;
+  }
+
+  actualizarLineas();
+
+  line.oncontextmenu = function(e) {
+    e.preventDefault();
+    eliminarLinea(conn);
+  };
+}
+
+
+  function actualizarLineas() {
+    connections.forEach(conn => {
+      const rect1 = conn.el1.getBoundingClientRect();
+      const rect2 = conn.el2.getBoundingClientRect();
+      const wsRect = workspace.getBoundingClientRect();
+
+      const cx1 = rect1.left + rect1.width/2 - wsRect.left;
+      const cy1 = rect1.top + rect1.height/2 - wsRect.top;
+      const cx2 = rect2.left + rect2.width/2 - wsRect.left;
+      const cy2 = rect2.top + rect2.height/2 - wsRect.top;
+
+      const dx = cx2 - cx1;
+      const dy = cy2 - cy1;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+
+      const r1 = Math.min(rect1.width, rect1.height) / 2;
+      const r2 = Math.min(rect2.width, rect2.height) / 2;
+
+      const x1 = cx1 + (dx/dist) * r1;
+      const y1 = cy1 + (dy/dist) * r1;
+      const x2 = cx2 - (dx/dist) * r2;
+      const y2 = cy2 - (dy/dist) * r2;
+
+      conn.line.setAttribute("x1", x1);
+      conn.line.setAttribute("y1", y1);
+      conn.line.setAttribute("x2", x2);
+      conn.line.setAttribute("y2", y2);
+
+      if (conn.label) {
+        const midX = (x1 + x2) / 2;
+        const midY = (y1 + y2) / 2;
+        conn.label.setAttribute("x", midX);
+        conn.label.setAttribute("y", midY - 5);
+      }
+    });
+  }
+
+  function eliminarLinea(conn) {
+    conn.line.remove();
+    if (conn.label) conn.label.remove();
+    connections = connections.filter(c => c !== conn);
+  }
+
+  document.getElementById("downloadPdfBtn").addEventListener("click", () => {
+    html2canvas(workspace).then(canvas => {
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF("landscape", "pt", [workspace.offsetWidth, workspace.offsetHeight]);
+      const imgData = canvas.toDataURL("image/png");
+      pdf.addImage(imgData, "PNG", 0, 0, workspace.offsetWidth, workspace.offsetHeight);
+      pdf.save("diagrama_caso_de_uso.pdf");
+    });
+  });
+
+  function limpiarWorkspace() {
+    const elementos = workspace.querySelectorAll(".actor, .objetivo");
+    elementos.forEach(el => el.remove());
+
+    connections.forEach(conn => {
+      conn.line.remove();
+      if (conn.label) conn.label.remove();
+    });
+
+    connections = [];
+    selectedElement = null;
+  }
+
+  document.getElementById("clearBtn").addEventListener("click", limpiarWorkspace);
+
+
+
+  </script>
+</body>
+</html>
